@@ -55,7 +55,7 @@ public class SendNotificationService : ISendNotificationService
             return false;
         }
 
-        _ = await channel.SendMessageAsync("@here Stream Online!", embed: embedBuilder.Build());
+        _ = await channel.SendMessageAsync("Stream Online!", embed: embedBuilder.Build());
 
         return true;
     }
