@@ -8,12 +8,18 @@ on:
       - master
       - release
       - develop/**
+    paths-ignore:
+      - .github/ISSUE_TEMPLATE/**
+      - .github/PULL_REQUEST_TEMPLATE.md
   pull_request:
     # Run when pull requests are opened against mainline branch (main or master)
     # Set this to the mainline branch you are using
     branches:
       - master
       - release
+    paths-ignore:
+      - .github/ISSUE_TEMPLATE/**  
+      - .github/PULL_REQUEST_TEMPLATE.md
 
 # Set up permissions for deploying with secretless Azure federated credentials
 # https://learn.microsoft.com/en-us/azure/developer/github/connect-from-azure?tabs=azure-portal%2Clinux#set-up-azure-login-with-openid-connect-authentication
