@@ -89,7 +89,6 @@ public class TwitchApiInvocationService : ITwitchApiInvocationService
 
             var responseContent = await response.Content.ReadAsStringAsync();
 
-            _logger.LogInformation(responseContent);
             var streams = JsonSerializer.Deserialize<GetStreamsResponse>(responseContent);
 
             if (streams == null)
@@ -129,7 +128,6 @@ public class TwitchApiInvocationService : ITwitchApiInvocationService
 
             var responseContent = await response.Content.ReadAsStringAsync();
 
-            _logger.LogInformation(responseContent);
             var userInfo = JsonSerializer.Deserialize<GetUserResponse>(responseContent);
 
             if (userInfo == null)
@@ -137,8 +135,6 @@ public class TwitchApiInvocationService : ITwitchApiInvocationService
                 _logger.LogError("Twitchのユーザー情報の取得に失敗しました。レスポンス: {ResponseContent}", responseContent);
                 throw new Exception("Twitchのユーザー情報の取得に失敗しました。");
             }
-
-            _logger.LogInformation(JsonSerializer.Serialize(userInfo));
 
             return userInfo;
         }

@@ -37,7 +37,6 @@ public class TwitchEventProcessingService : ITwitchEventProcessingService
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            _logger.LogInformation("受信したイベントデータ: {RequestBody}", requestBody);
             var serializer = new WebhookCallbackNotificationJsonConverter();
             var options = new JsonSerializerOptions
             {

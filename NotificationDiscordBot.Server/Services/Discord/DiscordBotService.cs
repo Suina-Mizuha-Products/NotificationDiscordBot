@@ -1,4 +1,5 @@
 ﻿using Discord;
+using Discord.WebSocket;
 using IDiscordClient = NotificationDiscordBot.Server.Interfaces.Services.Discord.IDiscordClient;
 
 namespace NotificationDiscordBot.Server.Services.Discord;
@@ -103,6 +104,12 @@ public class DiscordBotService : BackgroundService, IDisposable
 
     private Task OnExceptionAsync(Exception exception)
     {
+        if(exception is GatewayReconnectException)
+        {
+            _logger.LogInformation("Discord Clientが再接続中。");
+            return Task.CompletedTask;
+        }
+
         _logger.LogError(exception, "Discord Clientで予期せぬエラーが発生しました。");
         return Task.CompletedTask;
     }
