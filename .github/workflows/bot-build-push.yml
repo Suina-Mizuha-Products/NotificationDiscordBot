@@ -42,7 +42,7 @@ jobs:
       - name: test
         run: dotnet test --project ${{ env.TEST_PROJECT_PATH }} --no-build
     
-  deploy-prod:
+  push-arm64:
     runs-on: ubuntu-latest
     needs: build
     if: github.ref == 'refs/heads/master'
@@ -53,18 +53,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up .NET for the C# AppHost and API
+      - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.x
-
-      - name: Install Aspire CLI
-        run: |
-          curl -sSL https://aka.ms/aspire/install | bash
-          echo "$HOME/.aspire/bin" >> "$GITHUB_PATH"
-
-      - name: Output Aspire CLI version
-        run: aspire --version
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v2
@@ -73,9 +65,45 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push Docker images
-        env:
-          REGISTRY_ENDPOINT: ghcr.io
-          REGISTRY_REPOSITORY: ${{ github.repository }}
+      - name: Build and push bot-server image to GHCR
+        run: |
+          IMAGE_REPOSITORY=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          dotnet publish ./NotificationDiscordBot.Server/NotificationDiscordBot.Server.csproj \
+            --os linux --arch arm64 \
+            -c Release \
+            -t:PublishContainer \
+            -p:ContainerRegistry=ghcr.io \
+            -p:ContainerRepository=${IMAGE_REPOSITORY}-arm64/bot-server \
 
-        run: aspire do push
+  push-x64:
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.x
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v2
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push bot-server image to GHCR
+        run: |
+          IMAGE_REPOSITORY=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          dotnet publish ./NotificationDiscordBot.Server/NotificationDiscordBot.Server.csproj \
+            --os linux --arch x64 \
+            -c Release \
+            -t:PublishContainer \
+            -p:ContainerRegistry=ghcr.io \
+            -p:ContainerRepository=${IMAGE_REPOSITORY}-x64/bot-server \
