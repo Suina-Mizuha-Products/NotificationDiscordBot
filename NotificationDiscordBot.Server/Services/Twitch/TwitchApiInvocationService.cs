@@ -1,4 +1,5 @@
 ﻿using NotificationDiscordBot.Server.Entity.Twitch;
+using NotificationDiscordBot.Server.Exceptions.Services.Twitch;
 using NotificationDiscordBot.Server.Infrastructure;
 using NotificationDiscordBot.Server.Interfaces.Services.Twitch;
 using System.Net.Http.Headers;
@@ -78,7 +79,8 @@ public class TwitchApiInvocationService : ITwitchApiInvocationService
             {
                 return await RetryExecutionUtil.ExecuteWithRetryAsync(() => 
                     GetStreamInfoAsync(accessToken, userId), 
-                    Retry);
+                    Retry,
+                    ex => ex is StreamDataNotReadyException);
             }
             catch (Exception ex)
             {
@@ -115,29 +117,38 @@ public class TwitchApiInvocationService : ITwitchApiInvocationService
         {
             var errorContent = await response.Content.ReadAsStringAsync();
             _logger.LogError("Twitchのストリーム情報の取得に失敗しました。ステータスコード: {StatusCode}, レスポンス: {ResponseContent}", response.StatusCode, errorContent);
-            throw new Exception("Twitchのストリーム情報の取得に失敗しました。");
+            throw new HttpRequestException("Twitchのストリーム情報の取得に失敗しました。");
         }
 
         var responseContent = await response.Content.ReadAsStringAsync();
 
-        var streams = JsonSerializer.Deserialize<GetStreamsResponse>(responseContent);
+        GetStreamsResponse? streams;
+        try
+        {
+            streams = JsonSerializer.Deserialize<GetStreamsResponse>(responseContent);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogError(ex, "Twitchのストリーム情報のデシリアライズに失敗しました。レスポンス: {ResponseContent}", responseContent);
+            streams = null;
+        }
 
         if (streams == null)
         {
             _logger.LogError("Twitchのストリーム情報の取得に失敗しました。レスポンス: {ResponseContent}", responseContent);
-            throw new Exception("Twitchのストリーム情報の取得に失敗しました。");
+            throw new StreamDataNotReadyException("Twitchのストリーム情報の取得に失敗しました。");
         }
 
         if (streams.Data == null)
         {
             _logger.LogError("Twitchのストリーム情報のデータが不正です。レスポンス: {ResponseContent}", responseContent);
-            throw new Exception("Twitchのストリーム情報のデータが不正です。");
+            throw new StreamDataNotReadyException("Twitchのストリーム情報のデータが不正です。");
         }
 
         if (!streams.Data.Any())
         {
             _logger.LogError("Twitchのストリーム情報のデータが空です。レスポンス: {ResponseContent}", responseContent);
-            throw new Exception("Twitchのストリーム情報のデータが空です。");
+            throw new StreamDataNotReadyException("Twitchのストリーム情報のデータが空です。");
         }
 
         return streams;
