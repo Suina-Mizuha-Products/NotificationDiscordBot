@@ -319,8 +319,10 @@ public class TwitchApiInvocationServiceTest
         Assert.Equal(expectedResponse.Data[0].Id, result.Data[0].Id);
     }
 
-    [Fact]
-    public async Task Success_GetStreamsAsync_リトライ時に一度失敗しても最終的に有効なストリーム情報が返される()
+    [Theory]
+    [InlineData("{\"data\":[],\"pagination\":{}}")]
+    [InlineData("{\"data\":null,\"pagination\":{}}")]
+    public async Task Success_GetStreamsAsync_リトライ時に一度データが不正でも最終的に有効なストリーム情報が返される(string testData)
     {
         // Arrange
         SetupConfigurationMock();
@@ -354,8 +356,8 @@ public class TwitchApiInvocationServiceTest
                 {
                     return new HttpResponseMessage
                     {
-                        StatusCode = HttpStatusCode.InternalServerError,
-                        Content = new StringContent("{}")
+                        StatusCode = HttpStatusCode.OK,
+                        Content = new StringContent(testData)
                     };
                 }
                 else
@@ -536,6 +538,83 @@ public class TwitchApiInvocationServiceTest
         var result = await service.GetStreamsAsync(testAccessToken, testUserId);
         // Assert
         Assert.Null(result);
+        // HttpRequestExceptionの場合リトライされない
+        _httpMessageHandlerMock.Protected().Verify(
+            "SendAsync",
+            Times.Exactly(1), // 1回だけ呼ばれることを期待
+            ItExpr.IsAny<HttpRequestMessage>(),
+            ItExpr.IsAny<CancellationToken>()
+        );
+    }
+
+    [Fact]
+    public async Task Failure_GetStreamsAsync_リトライ処理有効時にInternalServerErrorではリトライされない()
+    {
+        // Arrange
+        SetupConfigurationMock();
+        _httpMessageHandlerMock.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>()
+            )
+            .ReturnsAsync(new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.InternalServerError,
+                Content = new StringContent("{}")
+            });
+        var httpClient = new HttpClient(_httpMessageHandlerMock.Object);
+        _httpClientFactoryMock.Setup(c => c.CreateClient(It.IsAny<string>())).Returns(httpClient);
+        // Act
+        var service = new TwitchApiInvocationService(_loggerMock.Object, _configurationMock.Object, _httpClientFactoryMock.Object)
+        {
+            Retry = new RetryOptions { MaxRetries = 3, DelayMilliseconds = 100 }
+        };
+        var result = await service.GetStreamsAsync(testAccessToken, testUserId);
+        // Assert
+        Assert.Null(result);
+        // エラーレスポンスの場合リトライされない
+        _httpMessageHandlerMock.Protected().Verify(
+            "SendAsync",
+            Times.Exactly(1), // 1回だけ呼ばれることを期待
+            ItExpr.IsAny<HttpRequestMessage>(),
+            ItExpr.IsAny<CancellationToken>()
+        );
+    }
+
+    [Fact]
+    public async Task Failure_GetStreamsAsync_リトライ処理有効時にUnauthorizedではリトライされない()
+    {
+        // Arrange
+        SetupConfigurationMock();
+        _httpMessageHandlerMock.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>()
+            )
+            .ReturnsAsync(new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.Unauthorized,
+                Content = new StringContent("{}")
+            });
+        var httpClient = new HttpClient(_httpMessageHandlerMock.Object);
+        _httpClientFactoryMock.Setup(c => c.CreateClient(It.IsAny<string>())).Returns(httpClient);
+        // Act
+        var service = new TwitchApiInvocationService(_loggerMock.Object, _configurationMock.Object, _httpClientFactoryMock.Object)
+        {
+            Retry = new RetryOptions { MaxRetries = 3, DelayMilliseconds = 100 }
+        };
+        var result = await service.GetStreamsAsync(testAccessToken, testUserId);
+        // Assert
+        Assert.Null(result);
+        // エラーレスポンスの場合リトライされない
+        _httpMessageHandlerMock.Protected().Verify(
+            "SendAsync",
+            Times.Exactly(1), // 1回だけ呼ばれることを期待
+            ItExpr.IsAny<HttpRequestMessage>(),
+            ItExpr.IsAny<CancellationToken>()
+        );
     }
 
     [Fact]
@@ -564,6 +643,13 @@ public class TwitchApiInvocationServiceTest
         var result = await service.GetStreamsAsync(testAccessToken, testUserId);
         // Assert
         Assert.Null(result);
+        // リトライ回数検証
+        _httpMessageHandlerMock.Protected().Verify(
+            "SendAsync",
+            Times.Exactly(4), // 1回目の呼び出し + リトライ3回
+            ItExpr.IsAny<HttpRequestMessage>(),
+            ItExpr.IsAny<CancellationToken>()
+        );
     }
 
     [Fact]
@@ -596,6 +682,13 @@ public class TwitchApiInvocationServiceTest
         var result = await service.GetStreamsAsync(testAccessToken, testUserId);
         // Assert
         Assert.Null(result);
+        // リトライ回数検証
+        _httpMessageHandlerMock.Protected().Verify(
+            "SendAsync",
+            Times.Exactly(4), // 1回目の呼び出し + リトライ3回
+            ItExpr.IsAny<HttpRequestMessage>(),
+            ItExpr.IsAny<CancellationToken>()
+        );
     }
 
     [Fact]
@@ -628,6 +721,13 @@ public class TwitchApiInvocationServiceTest
         var result = await service.GetStreamsAsync(testAccessToken, testUserId);
         // Assert
         Assert.Null(result);
+        // リトライ回数検証
+        _httpMessageHandlerMock.Protected().Verify(
+            "SendAsync",
+            Times.Exactly(4), // 1回目の呼び出し + リトライ3回
+            ItExpr.IsAny<HttpRequestMessage>(),
+            ItExpr.IsAny<CancellationToken>()
+        );
     }
 
     #endregion
