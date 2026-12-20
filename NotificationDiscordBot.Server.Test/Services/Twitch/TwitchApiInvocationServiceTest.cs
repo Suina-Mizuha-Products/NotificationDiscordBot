@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Moq.Protected;
 using NotificationDiscordBot.Server.Entity.Twitch;
+using NotificationDiscordBot.Server.Infrastructure;
 using NotificationDiscordBot.Server.Services.Twitch;
 using System.Net;
 using System.Text.Json;
@@ -273,6 +274,114 @@ public class TwitchApiInvocationServiceTest
     }
 
     [Fact]
+    public async Task Success_GetStreamsAsync_リトライが有効な場合も有効なストリーム情報が返される()
+    {
+        // Arrange
+        SetupConfigurationMock();
+        var expectedResponse = new GetStreamsResponse
+        {
+            Data =
+            [
+                new StreamData
+                {
+                    Id = "stream-id",
+                    UserId = testUserId,
+                    UserLogin = "test_login",
+                    UserName = "test_name",
+                    Type = "live",
+                    Title = "test title",
+                    ViewerCount = 100
+                }
+            ]
+        };
+        _httpMessageHandlerMock.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>()
+            )
+            .ReturnsAsync(new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent(JsonSerializer.Serialize(expectedResponse))
+            });
+        var httpClient = new HttpClient(_httpMessageHandlerMock.Object);
+        _httpClientFactoryMock.Setup(c => c.CreateClient(It.IsAny<string>())).Returns(httpClient);
+        // Act
+        var service = new TwitchApiInvocationService(_loggerMock.Object, _configurationMock.Object, _httpClientFactoryMock.Object)
+        {
+            Retry = new RetryOptions { MaxRetries = 3, DelayMilliseconds = 100 }
+        };
+        var result = await service.GetStreamsAsync(testAccessToken, testUserId);
+        // Assert
+        Assert.NotNull(result);
+        Assert.Single(result.Data);
+        Assert.Equal(expectedResponse.Data[0].Id, result.Data[0].Id);
+    }
+
+    [Fact]
+    public async Task Success_GetStreamsAsync_リトライ時に一度失敗しても最終的に有効なストリーム情報が返される()
+    {
+        // Arrange
+        SetupConfigurationMock();
+        var expectedResponse = new GetStreamsResponse
+        {
+            Data =
+            [
+                new StreamData
+                {
+                    Id = "stream-id",
+                    UserId = testUserId,
+                    UserLogin = "test_login",
+                    UserName = "test_name",
+                    Type = "live",
+                    Title = "test title",
+                    ViewerCount = 100
+                }
+            ]
+        };
+        int callCount = 0;
+        _httpMessageHandlerMock.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>()
+            )
+            .ReturnsAsync(() =>
+            {
+                callCount++;
+                if (callCount == 1)
+                {
+                    return new HttpResponseMessage
+                    {
+                        StatusCode = HttpStatusCode.InternalServerError,
+                        Content = new StringContent("{}")
+                    };
+                }
+                else
+                {
+                    return new HttpResponseMessage
+                    {
+                        StatusCode = HttpStatusCode.OK,
+                        Content = new StringContent(JsonSerializer.Serialize(expectedResponse))
+                    };
+                }
+            });
+        var httpClient = new HttpClient(_httpMessageHandlerMock.Object);
+        _httpClientFactoryMock.Setup(c => c.CreateClient(It.IsAny<string>())).Returns(httpClient);
+        // Act
+        var service = new TwitchApiInvocationService(_loggerMock.Object, _configurationMock.Object, _httpClientFactoryMock.Object)
+        {
+            Retry = new RetryOptions { MaxRetries = 3, DelayMilliseconds = 100 }
+        };
+        var result = await service.GetStreamsAsync(testAccessToken, testUserId);
+        // Assert
+        Assert.NotNull(result);
+        Assert.Single(result.Data);
+        Assert.Equal(expectedResponse.Data[0].Id, result.Data[0].Id);
+    }
+
+    [Fact]
     public async Task Failure_GetStreamsAsync_ステータスコードが異常の場合nullが返される()
     {
         // Arrange
@@ -327,6 +436,64 @@ public class TwitchApiInvocationServiceTest
     }
 
     [Fact]
+    public async Task Failure_GetStreamsAsync_レスポンスのデータがnullの場合nullが返される()
+    {
+        // Arrange
+        SetupConfigurationMock();
+        var emptyResponse = new GetStreamsResponse
+        {
+            Data = null
+        };
+        _httpMessageHandlerMock.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>()
+            )
+            .ReturnsAsync(new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent(JsonSerializer.Serialize(emptyResponse))
+            });
+        var httpClient = new HttpClient(_httpMessageHandlerMock.Object);
+        _httpClientFactoryMock.Setup(c => c.CreateClient(It.IsAny<string>())).Returns(httpClient);
+        // Act
+        var service = new TwitchApiInvocationService(_loggerMock.Object, _configurationMock.Object, _httpClientFactoryMock.Object);
+        var result = await service.GetStreamsAsync(testAccessToken, testUserId);
+        // Assert
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task Failure_GetStreamsAsync_レスポンスのデータが空の場合nullが返される()
+    {
+        // Arrange
+        SetupConfigurationMock();
+        var emptyResponse = new GetStreamsResponse
+        {
+            Data = Array.Empty<StreamData>()
+        };
+        _httpMessageHandlerMock.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>()
+            )
+            .ReturnsAsync(new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent(JsonSerializer.Serialize(emptyResponse))
+            });
+        var httpClient = new HttpClient(_httpMessageHandlerMock.Object);
+        _httpClientFactoryMock.Setup(c => c.CreateClient(It.IsAny<string>())).Returns(httpClient);
+        // Act
+        var service = new TwitchApiInvocationService(_loggerMock.Object, _configurationMock.Object, _httpClientFactoryMock.Object);
+        var result = await service.GetStreamsAsync(testAccessToken, testUserId);
+        // Assert
+        Assert.Null(result);
+    }
+
+    [Fact]
     public async Task Failure_GetStreamsAsync_例外が発生した場合nullが返される()
     {
         // Arrange
@@ -342,6 +509,30 @@ public class TwitchApiInvocationServiceTest
         _httpClientFactoryMock.Setup(c => c.CreateClient(It.IsAny<string>())).Returns(httpClient);
         // Act
         var service = new TwitchApiInvocationService(_loggerMock.Object, _configurationMock.Object, _httpClientFactoryMock.Object);
+        var result = await service.GetStreamsAsync(testAccessToken, testUserId);
+        // Assert
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task Failure_GetStreamsAsync_リトライ処理を有効時も例外が発生した場合nullが返される()
+    {
+        // Arrange
+        SetupConfigurationMock();
+        _httpMessageHandlerMock.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>()
+            )
+            .ThrowsAsync(new HttpRequestException("Simulated network error"));
+        var httpClient = new HttpClient(_httpMessageHandlerMock.Object);
+        _httpClientFactoryMock.Setup(c => c.CreateClient(It.IsAny<string>())).Returns(httpClient);
+        // Act
+        var service = new TwitchApiInvocationService(_loggerMock.Object, _configurationMock.Object, _httpClientFactoryMock.Object)
+        {
+            Retry = new RetryOptions { MaxRetries = 3, DelayMilliseconds = 100 }
+        };
         var result = await service.GetStreamsAsync(testAccessToken, testUserId);
         // Assert
         Assert.Null(result);
