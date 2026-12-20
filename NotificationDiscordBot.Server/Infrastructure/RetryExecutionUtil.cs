@@ -2,7 +2,10 @@
 
 public static class RetryExecutionUtil
 {
-    public static async Task<T> ExecuteWithRetryAsync<T>(Func<Task<T>> operation, RetryOptions retryOptions)
+    public static async Task<T> ExecuteWithRetryAsync<T>(
+        Func<Task<T>> operation,
+        RetryOptions retryOptions,
+        Func<Exception, bool> shouldRetry = null)
     {
         if (operation == null)
         {
@@ -27,6 +30,11 @@ public static class RetryExecutionUtil
             }
             catch (Exception ex)
             {
+                if (shouldRetry != null && !shouldRetry(ex))
+                {
+                    throw;
+                }
+
                 attempt++;
                 if (attempt > retryOptions.MaxRetries)
                 {
