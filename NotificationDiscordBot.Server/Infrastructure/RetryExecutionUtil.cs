@@ -28,7 +28,7 @@ public static class RetryExecutionUtil
             catch (Exception ex)
             {
                 attempt++;
-                if (attempt >= retryOptions.MaxRetries)
+                if (attempt > retryOptions.MaxRetries)
                 {
                     throw;
                 }
