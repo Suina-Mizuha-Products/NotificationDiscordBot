@@ -73,19 +73,19 @@ public class TwitchApiInvocationService : ITwitchApiInvocationService
 
     public async Task<GetStreamsResponse?> GetStreamsAsync(string accessToken, string userId, CancellationToken cancellationToken = default)
     {
-        if(Retry != null)
+        if (Retry != null)
         {
             try
             {
-                return await RetryExecutionUtil.ExecuteWithRetryAsync((ct) => 
-                    GetStreamInfoAsync(accessToken, userId, ct), 
+                return await RetryExecutionUtil.ExecuteWithRetryAsync((ct) =>
+                    GetStreamInfoAsync(accessToken, userId, ct),
                     Retry,
                     ex => ex is StreamDataNotReadyException,
                     cancellationToken);
             }
             catch (Exception ex)
             {
-                if (ex is OperationCanceledException)
+                if (ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
                 {
                     _logger.LogInformation("Twitchのストリーム情報の取得がキャンセルされました。");
                     throw;
@@ -103,7 +103,7 @@ public class TwitchApiInvocationService : ITwitchApiInvocationService
             }
             catch (Exception ex)
             {
-                if(ex is OperationCanceledException)
+                if(ex is OperationCanceledException && cancellationToken.IsCancellationRequested)
                 {
                     _logger.LogInformation("Twitchのストリーム情報の取得がキャンセルされました。");
                     throw;
