@@ -160,7 +160,7 @@ public class TwitchApiInvocationService : ITwitchApiInvocationService
 
         if (!streams.Data.Any())
         {
-            _logger.LogError("Twitchのストリーム情報のデータが空です。レスポンス: {ResponseContent}", responseContent);
+            _logger.LogDebug("Twitchのストリーム情報のデータが空です。レスポンス: {ResponseContent}", responseContent);
             throw new StreamDataNotReadyException("Twitchのストリーム情報のデータが空です。");
         }
 
