@@ -1,5 +1,6 @@
 using Discord;
 using Discord.WebSocket;
+using NotificationDiscordBot.Server.Infrastructure;
 using NotificationDiscordBot.Server.Interfaces.Services;
 using NotificationDiscordBot.Server.Interfaces.Services.Discord;
 using NotificationDiscordBot.Server.Interfaces.Services.Twitch;
@@ -46,7 +47,19 @@ builder.Services.AddSingleton<IDiscordClient>(sp =>
 });
 builder.Services.AddHostedService<DiscordBotService>();
 builder.Services.AddScoped<ITwitchVerifySignatureService, TwitchVerifySignatureService>();
-builder.Services.AddScoped<ITwitchApiInvocationService, TwitchApiInvocationService>();
+builder.Services.AddScoped<ITwitchApiInvocationService>(sp =>
+{
+    var retryOptions = new RetryOptions
+    {
+        MaxRetries = 3,
+        DelayMilliseconds = 1000
+    };
+    return new TwitchApiInvocationService(
+        sp.GetRequiredService<ILogger<TwitchApiInvocationService>>(),
+        sp.GetRequiredService<IConfiguration>(),
+        sp.GetRequiredService<IHttpClientFactory>(),
+        retryOptions);
+});
 builder.Services.AddScoped<ITwitchEventProcessingService, TwitchEventProcessingService>();
 builder.Services.AddScoped<ISendNotificationService, SendNotificationService>();
 

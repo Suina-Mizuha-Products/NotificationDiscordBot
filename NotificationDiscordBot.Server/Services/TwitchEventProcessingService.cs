@@ -74,7 +74,7 @@ public class TwitchEventProcessingService : ITwitchEventProcessingService
                 // streamOnlineEvent.BroadcasterUserId = "BroadcasterUserId";
 
                 // ストリーム情報の取得
-                var streamData = await _twitchApiInvocationService.GetStreamsAsync(credentials.AccessToken, streamOnlineEvent.BroadcasterUserId);
+                var streamData = await _twitchApiInvocationService.GetStreamsAsync(credentials.AccessToken, streamOnlineEvent.BroadcasterUserId, cancellationToken);
                 if (streamData == null)
                 {
                     _logger.LogError("Twitchのストリーム情報の取得に失敗しました。");
