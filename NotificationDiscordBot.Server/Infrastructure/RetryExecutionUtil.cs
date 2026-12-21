@@ -42,7 +42,7 @@ public static class RetryExecutionUtil
                     throw;
                 }
 
-                await Task.Delay(retryOptions.DelayMilliseconds);
+                await Task.Delay(retryOptions.DelayMilliseconds, cancellationToken);
             }
         }
     }
