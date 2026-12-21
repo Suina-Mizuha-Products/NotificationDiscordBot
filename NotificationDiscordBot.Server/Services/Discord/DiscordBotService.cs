@@ -113,7 +113,7 @@ public class DiscordBotService : BackgroundService, IDisposable
 
         if(exception is WebSocketException)
         {
-            _logger.LogWarning(exception, "Discord ClientのWebSocket接続でエラーが発生しました。再接続を試みます。");
+            _logger.LogWarning(exception, "WebSocketエラーによりDiscord Clientでエラーが発生しました。");
             return Task.CompletedTask;
         }
 
