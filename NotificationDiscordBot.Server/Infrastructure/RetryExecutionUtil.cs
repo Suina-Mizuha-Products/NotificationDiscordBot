@@ -3,9 +3,10 @@
 public static class RetryExecutionUtil
 {
     public static async Task<T> ExecuteWithRetryAsync<T>(
-        Func<Task<T>> operation,
+        Func<CancellationToken, Task<T>> operation,
         RetryOptions retryOptions,
-        Func<Exception, bool> shouldRetry = null)
+        Func<Exception, bool>? shouldRetry = null,
+        CancellationToken cancellationToken = default)
     {
         if (operation == null)
         {
@@ -26,7 +27,7 @@ public static class RetryExecutionUtil
         {
             try
             {
-                return await operation();
+                return await operation(cancellationToken);
             }
             catch (Exception ex)
             {
@@ -41,7 +42,7 @@ public static class RetryExecutionUtil
                     throw;
                 }
 
-                await Task.Delay(retryOptions.DelayMilliseconds);
+                await Task.Delay(retryOptions.DelayMilliseconds, cancellationToken);
             }
         }
     }

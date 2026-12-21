@@ -730,6 +730,53 @@ public class TwitchApiInvocationServiceTest
         );
     }
 
+    [Fact]
+    public async Task Failure_GetStreamsAsync_キャンセルが発生した場合OperationCanceledException系の例外がスローされる()
+    {
+        // Arrange
+        SetupConfigurationMock();
+        var cts = new CancellationTokenSource();
+        cts.Cancel(); // キャンセルを即座に発生させる
+        _httpMessageHandlerMock.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>()
+            )
+            .ThrowsAsync(new OperationCanceledException("Simulated cancellation"));
+        var httpClient = new HttpClient(_httpMessageHandlerMock.Object);
+        _httpClientFactoryMock.Setup(c => c.CreateClient(It.IsAny<string>())).Returns(httpClient);
+        // Act
+        var service = new TwitchApiInvocationService(_loggerMock.Object, _configurationMock.Object, _httpClientFactoryMock.Object);
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetStreamsAsync(testAccessToken, testUserId, cts.Token));
+    }
+
+    [Fact]
+    public async Task Failure_GetStreamsAsync_リトライ処理を有効時もキャンセルが発生した場合OperationCanceledException系の例外がスローされる()
+    {
+        // Arrange
+        SetupConfigurationMock();
+        var cts = new CancellationTokenSource();
+        cts.Cancel(); // キャンセルを即座に発生させる
+        _httpMessageHandlerMock.Protected()
+            .Setup<Task<HttpResponseMessage>>(
+                "SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>()
+            )
+            .ThrowsAsync(new OperationCanceledException("Simulated cancellation"));
+        var httpClient = new HttpClient(_httpMessageHandlerMock.Object);
+        _httpClientFactoryMock.Setup(c => c.CreateClient(It.IsAny<string>())).Returns(httpClient);
+        // Act
+        var service = new TwitchApiInvocationService(_loggerMock.Object, _configurationMock.Object, _httpClientFactoryMock.Object)
+        {
+            Retry = new RetryOptions { MaxRetries = 3, DelayMilliseconds = 100 }
+        };
+        // Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.GetStreamsAsync(testAccessToken, testUserId, cts.Token));
+    }
+
     #endregion
 
     #region GetUserInfoAsyncのテスト
