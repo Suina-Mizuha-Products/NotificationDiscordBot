@@ -71,19 +71,26 @@ public class TwitchApiInvocationService : ITwitchApiInvocationService
         }
     }
 
-    public async Task<GetStreamsResponse?> GetStreamsAsync(string accessToken, string userId)
+    public async Task<GetStreamsResponse?> GetStreamsAsync(string accessToken, string userId, CancellationToken cancellationToken = default)
     {
         if(Retry != null)
         {
             try
             {
-                return await RetryExecutionUtil.ExecuteWithRetryAsync(() => 
-                    GetStreamInfoAsync(accessToken, userId), 
+                return await RetryExecutionUtil.ExecuteWithRetryAsync((ct) => 
+                    GetStreamInfoAsync(accessToken, userId, ct), 
                     Retry,
-                    ex => ex is StreamDataNotReadyException);
+                    ex => ex is StreamDataNotReadyException,
+                    cancellationToken);
             }
             catch (Exception ex)
             {
+                if (ex is OperationCanceledException)
+                {
+                    _logger.LogInformation("Twitchのストリーム情報の取得がキャンセルされました。");
+                    throw;
+                }
+
                 _logger.LogError(ex, "Twitchのストリーム情報の取得中にエラーが発生しました。");
                 return null;
             }
@@ -92,17 +99,23 @@ public class TwitchApiInvocationService : ITwitchApiInvocationService
         {
             try
             {
-                return await GetStreamInfoAsync(accessToken, userId);
+                return await GetStreamInfoAsync(accessToken, userId, cancellationToken);
             }
             catch (Exception ex)
             {
+                if(ex is OperationCanceledException)
+                {
+                    _logger.LogInformation("Twitchのストリーム情報の取得がキャンセルされました。");
+                    throw;
+                }
+
                 _logger.LogError(ex, "Twitchのストリーム情報の取得中にエラーが発生しました。");
                 return null;
             }
         }
     }
 
-    private async Task<GetStreamsResponse?> GetStreamInfoAsync(string accessToken, string userId)
+    private async Task<GetStreamsResponse?> GetStreamInfoAsync(string accessToken, string userId, CancellationToken cancellationToken = default)
     {
         var request = new HttpRequestMessage(HttpMethod.Get, $"{TwitchEndpoint}/streams?user_id={userId}");
 
@@ -111,16 +124,16 @@ public class TwitchApiInvocationService : ITwitchApiInvocationService
 
         var httpClient = _httpClientFactory.CreateClient("Twitch Client");
 
-        var response = await httpClient.SendAsync(request);
+        var response = await httpClient.SendAsync(request, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
-            var errorContent = await response.Content.ReadAsStringAsync();
+            var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
             _logger.LogError("Twitchのストリーム情報の取得に失敗しました。ステータスコード: {StatusCode}, レスポンス: {ResponseContent}", response.StatusCode, errorContent);
             throw new HttpRequestException("Twitchのストリーム情報の取得に失敗しました。");
         }
 
-        var responseContent = await response.Content.ReadAsStringAsync();
+        var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
 
         GetStreamsResponse? streams;
         try

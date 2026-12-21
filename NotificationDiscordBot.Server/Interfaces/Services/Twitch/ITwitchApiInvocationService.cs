@@ -6,7 +6,7 @@ public interface ITwitchApiInvocationService
 {
     Task<GetTwitchCredentialsResponse?> GetTwitchCredentialsAsync();
 
-    Task<GetStreamsResponse?> GetStreamsAsync(string accessToken, string userId);
+    Task<GetStreamsResponse?> GetStreamsAsync(string accessToken, string userId, CancellationToken cancellationToken = default);
 
     Task<GetUserResponse?> GetUserInfoAsync(string accessToken, string userId);
 }
