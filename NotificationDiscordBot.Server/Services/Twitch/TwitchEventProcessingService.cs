@@ -1,11 +1,10 @@
 ﻿using NotificationDiscordBot.Server.Entity.Twitch;
 using NotificationDiscordBot.Server.Infrastructure.Serializer.Converters;
-using NotificationDiscordBot.Server.Interfaces.Services;
 using NotificationDiscordBot.Server.Interfaces.Services.Discord;
 using NotificationDiscordBot.Server.Interfaces.Services.Twitch;
 using System.Text.Json;
 
-namespace NotificationDiscordBot.Server.Services;
+namespace NotificationDiscordBot.Server.Services.Twitch;
 
 public class TwitchEventProcessingService : ITwitchEventProcessingService
 {
