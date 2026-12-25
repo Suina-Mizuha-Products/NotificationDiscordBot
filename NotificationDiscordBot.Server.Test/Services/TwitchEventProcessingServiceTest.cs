@@ -3,7 +3,7 @@ using Moq;
 using NotificationDiscordBot.Server.Entity.Twitch;
 using NotificationDiscordBot.Server.Interfaces.Services.Discord;
 using NotificationDiscordBot.Server.Interfaces.Services.Twitch;
-using NotificationDiscordBot.Server.Services;
+using NotificationDiscordBot.Server.Services.Twitch;
 
 namespace NotificationDiscordBot.Server.Test.Services;
 

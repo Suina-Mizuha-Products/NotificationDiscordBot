@@ -1,4 +1,4 @@
-﻿namespace NotificationDiscordBot.Server.Interfaces.Services;
+﻿namespace NotificationDiscordBot.Server.Interfaces.Services.Twitch;
 
 /// <summary>
 /// Twitch EventSub からのイベントを処理するサービスのインターフェースです。Twitch Webhook コントローラーから呼び出され、受信したイベントの内容に応じて適切な処理を行います。例えば、特定のイベントタイプに基づいて Discord への通知をトリガーするなどのビジネスロジックを実装します。
